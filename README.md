@@ -9,6 +9,10 @@ A web tool that analyzes suspicious emails the way a Tier 1 SOC analyst would. I
 - Defanged IOC table with VirusTotal lookup links
 - MITRE ATT&CK mapping and recommended response steps
 - Case history and JSON report download
+- ## Screenshots
+![Home page](home.png)
+![Case page](case-page.png)
+![Case history](case-history.png)
 
 ## Tech stack
 Python, Flask, SQLite, scikit-learn (optional ML model)
