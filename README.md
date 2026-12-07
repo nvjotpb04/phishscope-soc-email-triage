@@ -15,7 +15,7 @@ Python, Flask, SQLite, scikit-learn (optional ML model)
 
 ## How to run
 ```
-git clone https://github.com/nvjot_pb04/phishscope-soc-email-triage.git
+git clone https://github.com/nvjotpb04/phishscope-soc-email-triage.git
 cd phishscope-soc-email-triage
 python -m venv venv
 venv\Scripts\activate
