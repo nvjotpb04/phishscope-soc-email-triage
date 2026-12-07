@@ -1,0 +1,18 @@
+{% if cases %}
+<table class="tbl">
+  <thead><tr><th>Case</th><th>Time</th><th>Subject</th><th>Score</th><th>Severity</th></tr></thead>
+  <tbody>
+  {% for c in cases %}
+    <tr>
+      <td class="mono"><a href="{{ url_for('case_view', cid=c['id']) }}">CASE-{{ '%04d' % c['id'] }}</a></td>
+      <td class="mono">{{ c['ts'] }}</td>
+      <td>{{ c['subject'] }}</td>
+      <td class="mono">{{ c['score'] }}</td>
+      <td><span class="sev {{ c['level'] }}">{{ c['level'] | upper }}</span></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="empty">No cases yet. Analyze an email and it will appear here.</div>
+{% endif %}

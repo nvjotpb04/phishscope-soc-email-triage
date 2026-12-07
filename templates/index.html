@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PhishScope - SOC email triage</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0A1020; --side:#0D1426; --panel:#111A30; --raised:#16213D; --line:#223052;
+  --text:#E4EAF6; --muted:#8393B2; --accent:#4C9AFF;
+  --high:#FF5468; --medium:#FFB431; --low:#33CC8E;
+  --sans:"IBM Plex Sans",system-ui,Segoe UI,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14.5px;line-height:1.5;display:flex;min-height:100vh}
+a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* sidebar */
+.side{width:224px;flex:none;background:var(--side);border-right:1px solid var(--line);padding:22px 14px;display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:1.15rem;padding:0 8px 22px}
+.mark{width:28px;height:28px;border-radius:7px;background:linear-gradient(140deg,#4C9AFF,#2349D8);display:grid;place-items:center}
+.mark i{width:10px;height:10px;border:2px solid #fff;border-radius:50%;display:block}
+.nav a{display:block;padding:9px 12px;border-radius:8px;color:var(--muted);margin-bottom:2px;font-weight:500}
+.nav a:hover{background:var(--raised);color:var(--text);text-decoration:none}
+.nav a.on{background:var(--raised);color:var(--text);box-shadow:inset 3px 0 0 var(--accent)}
+.sfoot{margin-top:auto;padding:10px 8px;color:var(--muted);font-size:.8rem;border-top:1px solid var(--line)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--low);margin-right:6px}
+
+/* main */
+main{flex:1;min-width:0;padding:24px 30px 50px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+h1{font-size:1.45rem;font-weight:600;margin:0;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:.9rem}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:14px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.stat b{display:block;font:500 1.9rem var(--mono);line-height:1.1}
+.stat span{color:var(--muted);font-size:.85rem}
+.stat.h{border-top:3px solid var(--high)} .stat.m{border-top:3px solid var(--medium)} .stat.l{border-top:3px solid var(--low)} .stat.t{border-top:3px solid var(--accent)}
+.bar{display:flex;height:8px;border-radius:99px;overflow:hidden;background:var(--raised);margin-bottom:22px}
+.bar i{display:block;height:100%}
+
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin-bottom:16px}
+.panel h2{font-size:.95rem;font-weight:600;margin:0 0 12px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.cols.wide{grid-template-columns:360px 1fr}
+.cols>.panel{margin-bottom:0}
+
+/* form */
+label{display:block;font-weight:500;margin-bottom:6px}
+input[type=file]{width:100%;padding:12px;border:1.5px dashed var(--line);border-radius:8px;background:var(--bg);color:var(--muted);font:inherit}
+input[type=file]::file-selector-button{background:var(--raised);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 12px;margin-right:12px;cursor:pointer;font:inherit}
+textarea{width:100%;min-height:170px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:12px;font:.82rem var(--mono);resize:vertical}
+.or{text-align:center;color:var(--muted);font-size:.82rem;margin:12px 0}
+.btn{display:inline-block;border:1px solid var(--line);background:var(--raised);color:var(--text);border-radius:8px;padding:9px 16px;font:500 .92rem var(--sans);cursor:pointer}
+.btn:hover{background:#1D2B4D;text-decoration:none}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#06101F;font-weight:600}
+.btn.pri:hover{background:#6AB0FF}
+.btn.full{width:100%;margin-top:10px;text-align:center}
+.err{background:rgba(255,84,104,.12);border:1px solid rgba(255,84,104,.4);color:#FFB3BC;border-radius:8px;padding:10px 14px;margin-bottom:14px}
+.hint{color:var(--muted);font-size:.82rem;margin:10px 0 0}
+
+/* case header + gauge */
+.sev{display:inline-block;padding:2px 10px;border-radius:5px;font:600 .75rem var(--mono);letter-spacing:.04em}
+.sev.high{background:rgba(255,84,104,.16);color:var(--high);border:1px solid rgba(255,84,104,.45)}
+.sev.medium{background:rgba(255,180,49,.14);color:var(--medium);border:1px solid rgba(255,180,49,.45)}
+.sev.low{background:rgba(51,204,142,.14);color:var(--low);border:1px solid rgba(51,204,142,.45)}
+.gauge{text-align:center}
+.gauge svg{width:100%;max-width:290px}
+.track{fill:none;stroke:var(--raised);stroke-width:14;stroke-linecap:round}
+.fill{fill:none;stroke-width:14;stroke-linecap:round;stroke-dasharray:251.3;transition:stroke-dashoffset 1.2s cubic-bezier(.2,.8,.2,1)}
+.fill.high{stroke:var(--high)} .fill.medium{stroke:var(--medium)} .fill.low{stroke:var(--low)}
+.gscore{font:500 3rem var(--mono);line-height:1;margin-top:-54px}
+.gscore small{font-size:1rem;color:var(--muted)}
+.gverdict{margin-top:12px;font-weight:600}
+.gverdict.high{color:var(--high)} .gverdict.medium{color:var(--medium)} .gverdict.low{color:var(--low)}
+
+dl.kv{display:grid;grid-template-columns:96px 1fr;gap:8px 14px;margin:0 0 14px}
+dl.kv dt{color:var(--muted)} dl.kv dd{margin:0;font-family:var(--mono);font-size:.86rem;word-break:break-word}
+.pills{display:flex;gap:8px;flex-wrap:wrap}
+.pill{padding:3px 11px;border-radius:99px;font:500 .8rem var(--mono);border:1px solid var(--line);color:var(--muted)}
+.pill.pass{color:var(--low);border-color:rgba(51,204,142,.45);background:rgba(51,204,142,.1)}
+.pill.fail,.pill.softfail{color:var(--high);border-color:rgba(255,84,104,.45);background:rgba(255,84,104,.1)}
+
+/* tables */
+.tbl{width:100%;border-collapse:collapse}
+.tbl th{text-align:left;font-weight:500;color:var(--muted);font-size:.82rem;padding:8px 10px;border-bottom:1px solid var(--line)}
+.tbl td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tbody tr:hover{background:rgba(76,154,255,.05)}
+.mono{font-family:var(--mono);font-size:.84rem;word-break:break-all}
+.pts{font:600 .85rem var(--mono)}
+.pts.high{color:var(--high)} .pts.medium{color:var(--medium)} .pts.low{color:var(--muted)}
+.copy{background:none;border:1px solid var(--line);color:var(--muted);border-radius:6px;padding:2px 9px;font:inherit;font-size:.8rem;cursor:pointer;margin-right:6px}
+.copy:hover{color:var(--text);border-color:var(--accent)}
+.actions{margin:0;padding-left:0;list-style:none;counter-reset:a}
+.actions li{counter-increment:a;display:flex;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
+.actions li:last-child{border-bottom:0}
+.actions li::before{content:counter(a);flex:none;width:22px;height:22px;border-radius:50%;background:var(--raised);color:var(--accent);font:500 .78rem var(--mono);display:grid;place-items:center}
+.empty{color:var(--muted);padding:14px 0}
+
+@media(max-width:1000px){.cols,.cols.wide{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:760px){body{flex-direction:column}.side{width:100%;height:auto;position:static;flex-direction:row;align-items:center;padding:10px 14px;gap:14px}.brand{padding:0}.sfoot{display:none}.nav{display:flex;gap:4px}main{padding:18px 14px 40px}}
+@media(prefers-reduced-motion:reduce){.fill{transition:none}}
+</style>
+</head>
+<body>
+
+<aside class="side">
+  <div class="brand"><span class="mark"><i></i></span>PhishScope</div>
+  <nav class="nav">
+    <a href="{{ url_for('index') }}" class="{{ 'on' if view in ('analyze','case') }}">Analyze email</a>
+    <a href="{{ url_for('cases') }}" class="{{ 'on' if view == 'cases' }}">Case history</a>
+  </nav>
+  <div class="sfoot"><span class="dot"></span>Analyzer online<br>Tier 1 triage tool</div>
+</aside>
+
+<main>
+  <div class="top">
+    <div>
+      <h1>{% if view == 'cases' %}Case history{% elif view == 'case' %}{{ result.case_id }}{% else %}Email triage{% endif %}</h1>
+      <div class="sub">
+        {% if view == 'case' %}Analyzed {{ result.ts }}
+        {% elif view == 'cases' %}Every email analyzed on this machine
+        {% else %}Upload a suspicious email to score it and extract indicators{% endif %}
+      </div>
+    </div>
+    {% if view == 'case' %}
+    <div>
+      <a class="btn" href="{{ url_for('report', cid=cid) }}">Download report (JSON)</a>
+      <a class="btn pri" href="{{ url_for('index') }}">New analysis</a>
+    </div>
+    {% endif %}
+  </div>
+
+  <section class="stats" aria-label="Summary">
+    <div class="stat t"><b>{{ stats.total }}</b><span>Emails analyzed</span></div>
+    <div class="stat h"><b>{{ stats.high }}</b><span>High risk (phishing)</span></div>
+    <div class="stat m"><b>{{ stats.medium }}</b><span>Medium risk (suspicious)</span></div>
+    <div class="stat l"><b>{{ stats.low }}</b><span>Low risk (safe)</span></div>
+  </section>
+  <div class="bar" role="img" aria-label="Share of emails by risk level">
+    {% if stats.total %}
+    <i style="width:{{ stats.high / stats.total * 100 }}%;background:var(--high)"></i>
+    <i style="width:{{ stats.medium / stats.total * 100 }}%;background:var(--medium)"></i>
+    <i style="width:{{ stats.low / stats.total * 100 }}%;background:var(--low)"></i>
+    {% endif %}
+  </div>
+
+  {% if view == 'analyze' %}
+  <div class="cols wide">
+    <form class="panel" method="post" enctype="multipart/form-data">
+      <h2>New analysis</h2>
+      {% if error %}<div class="err">{{ error }}</div>{% endif %}
+      <label for="eml">Email file (.eml)</label>
+      <input id="eml" type="file" name="eml" accept=".eml,.txt">
+      <div class="or">or paste the raw email source</div>
+      <textarea id="raw" name="raw" aria-label="Raw email source" placeholder="From: ...&#10;Subject: ...&#10;Authentication-Results: ...&#10;&#10;Message body">{{ raw }}</textarea>
+      <button class="btn pri full" type="submit">Analyze email</button>
+      <button class="btn full" type="submit" name="sample" value="1">Run sample phishing email</button>
+      <p class="hint">Gmail: open the email, click the three dots, then Download message.</p>
+    </form>
+    <div class="panel">
+      <h2>Recent cases</h2>
+      {% include 'cases_table.html' %}
+    </div>
+  </div>
+
+  {% elif view == 'cases' %}
+  <div class="panel">{% include 'cases_table.html' %}</div>
+
+  {% elif view == 'case' %}
+  <div class="cols">
+    <div class="panel gauge">
+      <svg viewBox="0 0 180 100" role="img" aria-label="Risk score {{ result.score }} out of 100">
+        <path class="track" d="M10 90 A80 80 0 0 1 170 90"/>
+        <path id="arc" class="fill {{ result.level }}" d="M10 90 A80 80 0 0 1 170 90" style="stroke-dashoffset:251.3" data-offset="{{ result.offset }}"/>
+      </svg>
+      <div class="gscore">{{ result.score }}<small>/100</small></div>
+      <div class="gverdict {{ result.level }}">{{ result.verdict }}</div>
+    </div>
+    <div class="panel">
+      <h2>Email details <span class="sev {{ result.level }}">{{ result.level | upper }}</span></h2>
+      <dl class="kv">
+        <dt>From</dt><dd>{{ result.from_ }}</dd>
+        {% if result.reply_to %}<dt>Reply-To</dt><dd>{{ result.reply_to }}</dd>{% endif %}
+        <dt>Subject</dt><dd>{{ result.subject }}</dd>
+      </dl>
+      <div class="pills">
+        {% for c in result.checks %}<span class="pill {{ c.value }}">{{ c.name }}: {{ c.value }}</span>{% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:16px">
+    <h2>Detections</h2>
+    {% if result["items"] %}
+    <table class="tbl">
+      <thead><tr><th style="width:70px">Score</th><th>Finding</th></tr></thead>
+      <tbody>
+      {% for i in result["items"] %}
+        <tr><td class="pts {{ 'high' if i.points >= 25 else 'medium' if i.points >= 15 else 'low' }}">+{{ i.points }}</td><td>{{ i.text }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<div class="empty">No suspicious indicators found.</div>{% endif %}
+  </div>
+
+  <div class="cols">
+    <div class="panel">
+      <h2>Indicators of compromise</h2>
+      {% if result.iocs %}
+      <table class="tbl">
+        <thead><tr><th>Type</th><th>Value (defanged)</th><th></th></tr></thead>
+        <tbody>
+        {% for i in result.iocs %}
+          <tr><td>{{ i.type }}</td><td class="mono">{{ i.value }}</td>
+          <td style="white-space:nowrap"><button class="copy" type="button" data-copy="{{ i.value }}">Copy</button><a href="{{ i.vt }}" target="_blank" rel="noopener noreferrer">VirusTotal</a></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <p class="hint">Values are defanged and cannot be clicked. VirusTotal opens a lookup page, not the link itself.</p>
+      {% else %}<div class="empty">No indicators extracted.</div>{% endif %}
+    </div>
+    <div class="panel">
+      <h2>MITRE ATT&amp;CK mapping</h2>
+      {% if result.mitre %}
+      <table class="tbl">
+        <thead><tr><th>ID</th><th>Technique</th><th>Tactic</th></tr></thead>
+        <tbody>{% for m in result.mitre %}<tr><td class="mono">{{ m.id }}</td><td>{{ m.name }}</td><td>{{ m.tactic }}</td></tr>{% endfor %}</tbody>
+      </table>
+      {% else %}<div class="empty">No techniques matched.</div>{% endif %}
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:16px">
+    <h2>Recommended response</h2>
+    <ol class="actions">{% for a in result.actions %}<li>{{ a }}</li>{% endfor %}</ol>
+  </div>
+  {% endif %}
+</main>
+
+<script>
+  var arc = document.getElementById("arc");
+  if (arc) requestAnimationFrame(function(){ requestAnimationFrame(function(){ arc.style.strokeDashoffset = arc.dataset.offset; }); });
+  document.querySelectorAll(".copy").forEach(function(b){
+    b.addEventListener("click", function(){
+      navigator.clipboard.writeText(b.dataset.copy).then(function(){
+        b.textContent = "Copied"; setTimeout(function(){ b.textContent = "Copy"; }, 1400);
+      });
+    });
+  });
+</script>
+</body>
+</html>
